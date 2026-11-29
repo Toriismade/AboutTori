@@ -192,18 +192,21 @@ img { display: block; max-width: 100%; }
   -webkit-mask-image: -webkit-radial-gradient(white, black);
 }
 
-/* isometric camera (orthographic, like the reference) */
+/* cascade: a camera looking slightly down at the stack. The sleeves share
+   one 3D space, so whichever is really nearer is always drawn on top. */
 .crate__scene {
   position: absolute;
-  left: 49%;
-  top: 68%;
+  left: 50%;
+  top: 50%;
   width: 0;
   height: 0;
+  perspective: 1000px;
+  perspective-origin: 0 -40px;
   transform-style: preserve-3d;
-  transform: rotateX(-30deg) rotateY(-50deg);
 }
 
-.crate__shadow {
+.crate__shadow { display: none; }
+.crate__shadow--unused {
   position: absolute;
   transform: rotateX(90deg);
   transform-origin: 50% 50%;
@@ -223,7 +226,7 @@ img { display: block; max-width: 100%; }
 }
 
 .crate__sleeve {
-  transition: transform .9s cubic-bezier(.19, 1, .22, 1);
+  transition: transform .9s cubic-bezier(.19, 1, .22, 1), filter .7s var(--ease-soft);
   will-change: transform;
   outline: 1px solid rgba(255, 255, 255, .35);
   outline-offset: -1px;
@@ -248,6 +251,22 @@ img { display: block; max-width: 100%; }
 }
 
 .crate__sleeve.is-lifted .sleeve__shade { opacity: 0; }
+
+/* while a sleeve is chosen, the two halves of the crate part on the same
+   timing as the pull, so the chosen sleeve never grows into its neighbours */
+.crate.is-open .crate__sleeve {
+  transition: transform .5s cubic-bezier(.2, .85, .3, 1), filter .7s var(--ease-soft);
+}
+/* chosen sleeve: pulled straight out first (quick, easing off)… */
+.crate__sleeve.is-lifted {
+  transition: transform .5s cubic-bezier(.2, .85, .3, 1), filter .7s var(--ease-soft);
+}
+/* …then flattened and brought up to the eye (slow in, slow out) */
+.crate__sleeve.is-lifted.is-flat {
+  transition: transform .7s cubic-bezier(.6, 0, .25, 1), filter .7s var(--ease-soft);
+}
+/* while it is held up, everything else drops out of focus */
+.crate.is-focus .crate__sleeve:not(.is-lifted) { filter: blur(4px) saturate(.9); }
 
 /* clicked: the chosen record turns to face you and covers the circle */
 .crate.is-filling .crate__sleeve {

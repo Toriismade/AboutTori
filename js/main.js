@@ -259,27 +259,35 @@
   };
 
   /* ---------------------------------------------------------
-     record crate — one square sleeve per project, isometric
-     Hovering a title splits the crate around that record and lifts it
-     out; moving to the next title drops the previous record onto the
-     front pile and lifts the next one.
+     record crate — one square sleeve per project, fanned in a
+     perspective cascade. Hovering a title opens a gap around that
+     sleeve and lifts it toward you; moving to the next title drops the
+     previous one back and lifts the next.
      --------------------------------------------------------- */
-  // camera + scene origin — keep in sync with .crate__scene in style.css
-  var CAM_X = -30, CAM_Y = -50, SCENE_X = 0.49, SCENE_Y = 0.68;
+  // scene origin inside the circle (fractions) — keep in sync with .crate__scene
+  var SCENE_X = 0.5, SCENE_Y = 0.5;
 
   var CRATE = {
-    size: 0.30,     // sleeve edge, as a fraction of the circle
-    gap: 0.024,     // spacing between sleeves
-    split: 0.12,    // how far the two piles part
-    lift: 0.15,     // how high the chosen sleeve rises
-    grow: 1.3       // and how much it grows
+    size: 0.5,      // sleeve edge, as a fraction of the circle
+    tilt: -58,      // sleeves lean toward you: top edge nearer and wider (deg)
+    gapY: 0.032,    // vertical step between sleeves
+    gapZ: 0.075,    // depth step (front ones bigger, back ones smaller)
+    front: 0.62,    // where the front sleeve's bottom edge sits (below the centre)
+    // when a sleeve is chosen the crate parts completely:
+    backTop: 0.30,  // the sleeves behind it gather at the top (bottom edge of the nearest one)…
+    backZ: 0.45,    // …and are pushed this much further away, so perspective shrinks them
+    frontTop: 0.90, // the sleeves in front of it drop to the bottom of the circle
+    midY: 0.64,     // phase 1: the chosen sleeve is pulled up into the gap, still tilted (bottom edge)…
+    show: 0.52,     // phase 2: it turns to face you at this width (fraction of the circle)
+    showY: 0.50,    // …centred in the circle
+    nearZ: 0.45,    // how far in front of the crate the held-up sleeve floats
+    phase1: 560     // ms before phase 2 begins (after the .5s pull + 60ms head start)
   };
 
   function Crate(root, captionNode) {
     var self = this;
     this.root = root;
     this.scene = root.querySelector('[data-scene]');
-    this.shadow = root.querySelector('[data-shadow]');
     this.caption = new Caption(captionNode, null);
     this.active = -1;
     this.cards = ALL.map(function (p, i) {
@@ -297,56 +305,106 @@
     var S = this.root.clientWidth;
     var W = S * CRATE.size;
     this.S = S; this.W = W;
-    this.cards.forEach(function (c) {
+    this.cards.forEach(function (c, j) {
       c.style.width = W + 'px';
       c.style.height = W + 'px';
       c.style.left = (-W / 2) + 'px';
       c.style.top = (-W) + 'px';
+      c.style.zIndex = ALL.length - j;
     });
-    if (this.shadow) {
-      var len = (ALL.length - 1) * CRATE.gap * S + 2 * CRATE.split * S + W * 0.6;
-      this.shadow.style.width = (W * 1.25) + 'px';
-      this.shadow.style.height = len + 'px';
-      this.shadow.style.left = (-W * 0.625) + 'px';
-      this.shadow.style.top = (-len / 2) + 'px';
-    }
     this.apply(true);
   };
 
   // Every pose uses the same transform list so the browser interpolates each
   // part (move, turn, scale) on its own — that keeps the motion smooth.
+  function tf(y, z, rx, sc) {
+    return 'translate3d(0px,' + y.toFixed(1) + 'px,' + z.toFixed(1) + 'px) rotateY(0deg) rotateX(' + rx + 'deg) ' +
+           'translate3d(0px,0px,0px) scale(' + sc.toFixed(3) + ')';
+  }
+
   Crate.prototype.pose = function (j) {
-    var S = this.S, a = this.active, n = ALL.length;
-    var z = ((n - 1) / 2 - j) * CRATE.gap * S;        // index 0 sits at the front
-    var y = 0, sc = 1;
-    if (this.filling && j === a) {
-      // turn to face the viewer (undo the camera) and cover the circle
-      var k = (S * 1.04) / this.W;
-      var tx = (0.5 - SCENE_X) * S;
-      var ty = (0.5 - SCENE_Y) * S + (k * this.W) / 2;
-      return 'translate3d(0px,0px,0px) rotateY(' + (-CAM_Y) + 'deg) rotateX(' + (-CAM_X) + 'deg) ' +
-             'translate3d(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px,' + S.toFixed(1) + 'px) scale(' + k.toFixed(3) + ')';
+    var S = this.S, W = this.W, a = this.active;
+    var k;
+    if (this.filling && j === a) {                  // clicked: cover the circle
+      k = (S * 1.04) / W;
+      return near((k * W) / 2, k, W, S);
     }
-    if (a >= 0) {
-      if (j < a) z += CRATE.split * S;
-      else if (j > a) z -= CRATE.split * S;
-      else { y = -CRATE.lift * S; sc = CRATE.grow; }
+    if (a < 0) {                                    // resting crate; index 0 is the front sleeve
+      return tf(CRATE.front * S - j * CRATE.gapY * S, -j * CRATE.gapZ * S, CRATE.tilt, 1);
     }
-    return 'translate3d(0px,' + y.toFixed(1) + 'px,' + z.toFixed(1) + 'px) rotateY(0deg) rotateX(0deg) ' +
-           'translate3d(0px,0px,0px) scale(' + sc + ')';
+    var c = SCENE_Y * S;                            // scene origin, in circle px
+    // every sleeve keeps the depth it has in the resting crate, so the piles
+    // only slide apart — nothing grows or shrinks while they part
+    var z = -j * CRATE.gapZ * S;
+    if (j > a) {                                    // behind: gathered at the top, further away
+      return tf(CRATE.backTop * S - c - (j - a - 1) * CRATE.gapY * 0.6 * S,
+                z - CRATE.backZ * S, CRATE.tilt, 1);
+    }
+    if (j < a) {                                    // in front: dropped to the bottom
+      return tf(CRATE.frontTop * S - c + (a - 1 - j) * CRATE.gapY * S,
+                z, CRATE.tilt, 1);
+    }
+    if (this.phase === 1) return tf(CRATE.midY * S - c, z, CRATE.tilt, 1);
+    k = (CRATE.show * S) / W;                       // phase 2: square, facing you, centred
+    return near((CRATE.showY - SCENE_Y) * S + (k * W) / 2, k, W, S);
   };
+
+  // A flat sleeve held up to the eye sits well in front of the whole crate
+  // (so the depth sorting always puts it on top), with its position and scale
+  // corrected so it still looks exactly as big and as centred as asked.
+  var PERSP = 1000, ORIGIN_Y = -40;                 // keep in step with .crate__scene
+  function near(y, k, W, S) {
+    var z = CRATE.nearZ * S, f = (PERSP - z) / PERSP;
+    // sleeves pivot on their bottom edge, so moving that edge along the line
+    // of sight (and shrinking by the same factor) leaves the picture unchanged
+    return tf(ORIGIN_Y + (y - ORIGIN_Y) * f, z, 0, k * f);
+  }
 
   Crate.prototype.apply = function (instant) {
     var self = this, a = this.active;
     this.cards.forEach(function (c, j) {
       var d = a < 0 ? Math.abs(j - (ALL.length - 1) / 2) : Math.abs(j - a);
-      c.style.transitionDelay = instant || reduceMotion ? '0ms' : Math.min(d * 16, 160) + 'ms';
+      // closing: a soft ripple from the middle; opening: everything parts together
+      c.style.transitionDelay = instant || reduceMotion || a >= 0 ? '0ms' : Math.min(d * 16, 160) + 'ms';
       if (instant) c.style.transition = 'none';
       c.style.transform = self.pose(j);
+      // the chosen sleeve starts a beat after the crate begins to part
+      if (j === a) c.style.transitionDelay = (self.phase === 1 && !instant && !reduceMotion) ? '60ms' : '0ms';
       c.classList.toggle('is-lifted', j === a);
+      c.classList.toggle('is-flat', j === a && self.phase === 2);
       if (instant) { void c.offsetWidth; c.style.transition = ''; }
     });
     this.root.classList.toggle('is-open', a >= 0);
+    this.root.classList.toggle('is-focus', a >= 0 && this.phase === 2);
+    this.restack(instant ? 0 : 1600);
+  };
+
+  // Sleeves are drawn in order rather than depth-sorted, so the order has to
+  // follow them while they move: the wider a sleeve looks, the nearer it is,
+  // so it goes on top (a sleeve on its way back stays in front until it has
+  // shrunk back into the stack). The chosen sleeve is always on top. Re-sorting
+  // every frame during a move keeps fast hovering from flipping layers.
+  var DEPTH_SORTED = window.CSS && CSS.supports && CSS.supports('transform-style', 'preserve-3d');
+  Crate.prototype.restack = function (ms) {
+    var self = this;
+    var until = performance.now() + ms;
+    function sort() {
+      var a = self.active;
+      var order = self.cards.map(function (c, j) {
+        var r = c.getBoundingClientRect();
+        return { c: c, j: j, w: r.width, b: r.bottom };
+      }).sort(function (p, q) { return (p.w - q.w) || (p.b - q.b) || (q.j - p.j); });
+      order.forEach(function (o, rank) { o.c.style.zIndex = o.j === a ? 100 : rank + 1; });
+    }
+    if (DEPTH_SORTED) return;               // the browser sorts by real depth
+    sort();
+    this.restackUntil = Math.max(this.restackUntil || 0, until);
+    if (this.restackRAF) return;            // a loop is already running; it now runs to the new deadline
+    (function loop() {
+      sort();
+      if (performance.now() < self.restackUntil) self.restackRAF = requestAnimationFrame(loop);
+      else self.restackRAF = null;
+    })();
   };
 
   // clicked: the lifted record takes over the circle, then we leave
@@ -373,11 +431,21 @@
     if (i < 0 || i === this.active) return;
     this.active = i;
     this.caption.set(p);
+    // phase 1: slide out of the stack; phase 2: turn to face you
+    var self = this;
+    clearTimeout(this.phaseTimer);
+    this.phase = force ? 2 : 1;
     this.apply(false);
+    if (!force) this.phaseTimer = setTimeout(function () {
+      if (self.active !== i) return;
+      self.phase = 2;
+      self.apply(false);
+    }, reduceMotion ? 0 : CRATE.phase1);
   };
 
   Crate.prototype.close = function () {
     if (this.active < 0 || this.locked) return;
+    clearTimeout(this.phaseTimer);
     this.active = -1;
     this.caption.set(null);
     this.apply(false);
