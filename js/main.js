@@ -287,14 +287,18 @@
     gapZ: 0.075,    // depth step (front ones bigger, back ones smaller)
     front: 0.62,    // where the front sleeve's bottom edge sits (below the centre)
     // when a sleeve is chosen the crate parts completely:
-    backTop: 0.30,  // the sleeves behind it gather at the top (bottom edge of the nearest one)…
+    backTop: 0.34,  // the sleeves behind it gather at the top (bottom edge of the nearest one)…
     backZ: 0.45,    // …and are pushed this much further away, so perspective shrinks them
-    frontTop: 0.90, // the sleeves in front of it drop to the bottom of the circle
-    midY: 0.64,     // phase 1: the chosen sleeve is pulled up into the gap, still tilted (bottom edge)…
+    frontTop: 0.84, // the sleeves in front of it drop to the bottom of the circle in one go —
+                    // low enough that the chosen sleeve never swings through their top edges
+    midY: 0.50,     // phase 1: the chosen sleeve is pulled well up out of the crate, still tilted (bottom edge)…
+    pullZ: 0,       // …brought up to the front of the crate (depth, 0 = front sleeve)…
+    pullGrow: 1.0,  // …at this size
     show: 0.52,     // phase 2: it turns to face you at this width (fraction of the circle)
     showY: 0.50,    // …centred in the circle
-    nearZ: 0.45,    // how far in front of the crate the held-up sleeve floats
-    phase1: 560     // ms before phase 2 begins (after the .5s pull + 60ms head start)
+    nearZ: 0.90,    // how far in front of the crate the held-up sleeve floats
+    reveal: 180,    // ms the chosen sleeve waits while the crate parts around it
+    phase1: 710     // ms before it turns to face you: reveal + the .5s pull + a 30ms beat
   };
 
   function Crate(root, captionNode) {
@@ -357,7 +361,7 @@
       return tf(CRATE.frontTop * S - c + (a - 1 - j) * CRATE.gapY * S,
                 z, CRATE.tilt, 1);
     }
-    if (this.phase === 1) return tf(CRATE.midY * S - c, z, CRATE.tilt, 1);
+    if (this.phase === 1) return tf(CRATE.midY * S - c, CRATE.pullZ * S, CRATE.tilt, CRATE.pullGrow);
     k = (CRATE.show * S) / W;                       // phase 2: square, facing you, centred
     return near((CRATE.showY - SCENE_Y) * S + (k * W) / 2, k, W, S);
   };
@@ -382,7 +386,7 @@
       if (instant) c.style.transition = 'none';
       c.style.transform = self.pose(j);
       // the chosen sleeve starts a beat after the crate begins to part
-      if (j === a) c.style.transitionDelay = (self.phase === 1 && !instant && !reduceMotion) ? '60ms' : '0ms';
+      if (j === a) c.style.transitionDelay = (self.phase === 1 && !instant && !reduceMotion) ? CRATE.reveal + 'ms' : '0ms';
       c.classList.toggle('is-lifted', j === a);
       c.classList.toggle('is-flat', j === a && self.phase === 2);
       if (instant) { void c.offsetWidth; c.style.transition = ''; }
