@@ -725,3 +725,7 @@ body.is-leaving .veil { opacity: 1; pointer-events: auto; }
 .rows--wide .row--static .row__title,
 .rows--wide .row--static .row__end { transition: transform .5s var(--ease-out); }
 .teams .rows--wide .row--static:hover .row__title { transform: translateX(6px); }
+
+/* hero wordmark tilt (js/main.js) */
+.wordmark--hero { perspective: 207px; }
+.wordmark--hero .wordmark__svg { transform-origin: 50% 50%; will-change: transform; }

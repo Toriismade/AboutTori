@@ -100,6 +100,37 @@
   }
 
   /* ---------------------------------------------------------
+     hero wordmark: leans toward the cursor with a little perspective
+     --------------------------------------------------------- */
+  (function () {
+    var mark = doc.querySelector('.wordmark--hero .wordmark__svg');
+    if (!mark || reduceMotion || !canHover) return;
+    var TILT_X = 16, TILT_Y = 22, SHIFT = 14;    // degrees / px at the screen edges
+    var tx = 0, ty = 0, cx = 0, cy = 0, raf = null, visible = true;
+    function frame() {
+      cx += (tx - cx) * 0.07;
+      cy += (ty - cy) * 0.07;
+      mark.style.transform =
+        'translate3d(' + (cx * SHIFT).toFixed(2) + 'px,' + (cy * SHIFT * 0.6).toFixed(2) + 'px,0) ' +
+        'rotateX(' + (-cy * TILT_X).toFixed(2) + 'deg) rotateY(' + (cx * TILT_Y).toFixed(2) + 'deg)';
+      if (Math.abs(tx - cx) + Math.abs(ty - cy) > 0.0005) raf = requestAnimationFrame(frame);
+      else raf = null;
+    }
+    function aim(x, y) {
+      tx = x; ty = y;
+      if (!raf && visible) raf = requestAnimationFrame(frame);
+    }
+    window.addEventListener('pointermove', function (e) {
+      aim(e.clientX / window.innerWidth * 2 - 1, e.clientY / window.innerHeight * 2 - 1);
+    }, { passive: true });
+    doc.documentElement.addEventListener('pointerleave', function () { aim(0, 0); });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (en) { visible = en[0].isIntersecting; if (!visible) aim(0, 0); })
+        .observe(mark);
+    }
+  })();
+
+  /* ---------------------------------------------------------
      page transitions
      --------------------------------------------------------- */
   function leaveTo(url) {
