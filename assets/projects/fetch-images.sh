@@ -9,7 +9,7 @@ while read -r path url; do
   mkdir -p "$(dirname "$path")"
   if [ -s "$path" ]; then ok=$((ok+1)); continue; fi
   if curl -fsSL --retry 2 -o "$path" "$url"; then
-    sips -Z 1800 "$path" >/dev/null 2>&1
+    case "$path" in *.jpg|*.png) sips -Z 1800 "$path" >/dev/null 2>&1 ;; esac
     ok=$((ok+1)); echo "✓ $path"
   else
     fail=$((fail+1)); rm -f "$path"; echo "✗ $path"

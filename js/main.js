@@ -193,9 +193,11 @@
     this.set(initial, true);
   }
   Caption.prototype.set = function (p, instant) {
-    if (!this.node || !p || this.current === p.slug) return;
-    this.current = p.slug;
-    var lines = captionLines(p);
+    // p = null clears the caption (nothing hovered)
+    var key = p ? p.slug : null;
+    if (!this.node || this.current === key) return;
+    this.current = key;
+    var lines = p ? captionLines(p) : [];
     var animate = !instant && !reduceMotion && !!this.node.animate;
     var ease = 'cubic-bezier(.19,1,.22,1)';
 
@@ -247,7 +249,7 @@
     this.root = root;
     this.scene = root.querySelector('[data-scene]');
     this.shadow = root.querySelector('[data-shadow]');
-    this.caption = new Caption(captionNode, DATA.works[0]);
+    this.caption = new Caption(captionNode, null);
     this.active = -1;
     this.cards = ALL.map(function (p, i) {
       var s = buildSleeve(p, i);
@@ -330,7 +332,7 @@
     this.filling = false;
     this.root.classList.remove('is-filling');
     this.active = -1;
-    this.caption.set(DATA.works[0], true);
+    this.caption.set(null, true);
     this.apply(true);
   };
 
@@ -346,7 +348,7 @@
   Crate.prototype.close = function () {
     if (this.active < 0 || this.locked) return;
     this.active = -1;
-    this.caption.set(DATA.works[0]);
+    this.caption.set(null);
     this.apply(false);
   };
 
