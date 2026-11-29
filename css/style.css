@@ -636,6 +636,23 @@ body.is-leaving .veil { opacity: 1; pointer-events: auto; }
     clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
   }
   .showcase { position: relative; }
+  /* blurring fourteen moving layers is too heavy for a phone: veil them instead */
+  .crate.is-focus .crate__sleeve:not(.is-lifted) { filter: none; }
+  .crate__sleeve::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: var(--crate-bg); opacity: 0; transition: opacity .5s var(--ease-soft);
+  }
+  .crate.is-focus .crate__sleeve:not(.is-lifted)::after { opacity: .6; }
+  .crate__sleeve { transition: transform .9s cubic-bezier(.19, 1, .22, 1), opacity .5s var(--ease-soft); }
+  .crate.is-open .crate__sleeve,
+  .crate__sleeve.is-lifted { transition: transform .5s cubic-bezier(.2, .85, .3, 1), opacity .5s var(--ease-soft); }
+  .crate__sleeve.is-lifted.is-flat { transition: transform .7s cubic-bezier(.6, 0, .25, 1), opacity .5s var(--ease-soft); }
+  .crate.is-filling .crate__sleeve { transition: transform 1s cubic-bezier(.7, 0, .2, 1), opacity .3s var(--ease-soft); }
+  .crate.is-filling .crate__sleeve:not(.is-lifted) { opacity: 0; }
+  /* the hero wordmark stands still on a phone, fully drawn */
+  .wordmark__svg text,
+  .js .wordmark--hero .wordmark__svg text { stroke-dasharray: none; animation: none; }
+  .wordmark--hero .wordmark__svg { transform: none !important; will-change: auto; }
 }
 
 @media (max-width: 480px) {

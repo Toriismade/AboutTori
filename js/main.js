@@ -159,6 +159,7 @@
     ['#e6e1d6', '#2c3831'], ['#3e5566', '#fffbfb'], ['#9aa6ad', '#2c3831'], ['#584848', '#fffbfb'],
     ['#b8925f', '#2c3831'], ['#4f6457', '#fffbfb']
   ];
+  var THUMBS = 'assets/projects/covers/sm/';
   function buildSleeve(p, i) {
     if (i == null) i = ALL.indexOf(p);
     var s = el('div', 'sleeve' + (p.cover ? '' : ' sleeve--type'));
@@ -169,10 +170,15 @@
     }
     var face = el('div', 'sleeve__face');
     if (p.cover) {
-      face.style.backgroundImage = 'url("' + BASE + p.cover + '")';
-      // cover missing on disk → fall back to the typographic sleeve
+      // sleeves use a small square copy of the cover (covers/sm/<slug>.jpg) so
+      // phones don't have to hold fifteen full-size images in 3D at once;
+      // without one, the full cover is used
+      var srcs = [THUMBS + p.slug + '.jpg', p.cover];
       var probe = new Image();
+      probe.onload = function () { face.style.backgroundImage = 'url("' + probe.src + '")'; };
       probe.onerror = function () {
+        if (srcs.length) { probe.src = BASE + srcs.shift(); return; }
+        // cover missing on disk → fall back to the typographic sleeve
         face.style.backgroundImage = '';
         s.classList.add('sleeve--type');
         var tone = PALETTE[(i < 0 ? 0 : i) % PALETTE.length];
@@ -184,7 +190,7 @@
         m2.appendChild(el('span', '', '/' + p.category));
         face.appendChild(m2);
       };
-      probe.src = BASE + p.cover;
+      probe.src = BASE + srcs.shift();
     } else {
       face.appendChild(el('div', 'sleeve__title', p.title));
       var meta = el('div', 'sleeve__meta');
@@ -632,7 +638,7 @@
     wake();
 
     // warm image cache once idle
-    var warm = function () { ALL.forEach(function (p) { if (p.cover) { var i = new Image(); i.src = BASE + p.cover; } }); };
+    var warm = function () { ALL.forEach(function (p) { if (p.cover && !phone.matches) { var i = new Image(); i.src = BASE + p.cover; } }); };
     if ('requestIdleCallback' in window) requestIdleCallback(warm); else setTimeout(warm, 1200);
   }
 
