@@ -201,7 +201,14 @@
   /* ---------------------------------------------------------
      caption under the crate
      --------------------------------------------------------- */
+  var phone = window.matchMedia('(max-width: 820px)');
+  // under the crate: "title /category" on desktop; on a phone the list is
+  // gone, so the date leads and the category sits under the title
   function captionLines(p) {
+    if (phone.matches) {
+      var pad = new Array(p.date.length + 3).join(' ');
+      return [p.date + '   ' + p.title, pad + '/' + p.category].concat(p.tag ? [pad + '/' + p.tag] : []);
+    }
     var lines = [p.title, ' /' + p.category];
     if (p.tag) lines.push(' /' + p.tag);
     return lines;
@@ -425,18 +432,27 @@
     this.apply(true);
   };
 
-  Crate.prototype.open = function (p, force) {
+  // hold: keep it in phase 1 (a finger is still sliding through the crate);
+  // settle() later lets it turn to face you
+  Crate.prototype.open = function (p, force, hold) {
     if (this.locked && !force) return;
     var i = ALL.indexOf(p);
     if (i < 0 || i === this.active) return;
     this.active = i;
     this.caption.set(p);
+    if (this.onChange) this.onChange(p);
     // phase 1: slide out of the stack; phase 2: turn to face you
-    var self = this;
     clearTimeout(this.phaseTimer);
     this.phase = force ? 2 : 1;
     this.apply(false);
-    if (!force) this.phaseTimer = setTimeout(function () {
+    if (!force && !hold) this.settle();
+  };
+
+  Crate.prototype.settle = function () {
+    var self = this, i = this.active;
+    if (i < 0 || this.phase === 2) return;
+    clearTimeout(this.phaseTimer);
+    this.phaseTimer = setTimeout(function () {
       if (self.active !== i) return;
       self.phase = 2;
       self.apply(false);
@@ -542,6 +558,78 @@
         [].forEach.call(listsNode.querySelectorAll('.row.is-current'), function (r) { r.classList.remove('is-current'); });
       }
     });
+
+    /* ---------- phone: slide through the crate by hand ----------
+       The list is hidden on a phone, so the crate becomes the menu. Dragging
+       up and down on the circle flips one sleeve per STEP px: drag down and the
+       sleeves fall toward you (further into the crate), drag up to go back. Let go and the sleeve turns to face you; once it has,
+       tapping the circle or the caption opens the project. */
+    var STEP = 34;
+    var labelNode = doc.querySelector('[data-crate-label]');
+    var hintNode = doc.querySelector('[data-crate-hint]');
+    var captionNode = doc.querySelector('[data-caption]');
+    var isWork = {};
+    DATA.works.forEach(function (p) { isWork[p.slug] = true; });
+    crate.onChange = function (p) {
+      if (labelNode) labelNode.textContent = isWork[p.slug] ? 'Works' : 'Trials';
+    };
+
+    function go(p) {
+      if (!p || crate.locked) return;
+      var href = hrefFor(p);
+      if (!isPlaceholder(p.link)) { window.open(href, '_blank', 'noopener'); return; }
+      crate.fill(p);
+      setTimeout(function () { leaveTo(href); }, reduceMotion ? 0 : 1000);
+    }
+
+    var drag = null;
+    crateNode.addEventListener('pointerdown', function (e) {
+      if (!phone.matches || crate.locked || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: Math.max(crate.active, 0), moved: false };
+    });
+    crateNode.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var dy = e.clientY - drag.y;
+      if (!drag.moved) {
+        if (Math.abs(dy) < 8) return;
+        drag.moved = true;
+        if (hintNode) hintNode.classList.add('is-done');   // they've got it
+        try { crateNode.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      var i = clamp(drag.from + Math.round(dy / STEP), 0, ALL.length - 1);
+      if (i !== crate.active) crate.open(ALL[i], false, true);
+    });
+    function endDrag(e, cancelled) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var tapped = !drag.moved && !cancelled;
+      drag = null;
+      if (tapped && crate.active >= 0 && crate.phase === 2) go(ALL[crate.active]);
+      else crate.settle();
+    }
+    crateNode.addEventListener('pointerup', function (e) { endDrag(e, false); });
+    crateNode.addEventListener('pointercancel', function (e) { endDrag(e, true); });
+
+    if (captionNode) captionNode.addEventListener('click', function () {
+      if (phone.matches && crate.active >= 0 && crate.phase === 2) go(ALL[crate.active]);
+    });
+
+    // on a phone the first record is already pulled out when the crate comes into view
+    var seen = false;
+    function wake() { if (phone.matches && seen && crate.active < 0 && !crate.locked) crate.open(ALL[0]); }
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (en) { if (en[0].isIntersecting) { seen = true; wake(); } }, { threshold: 0.4 })
+        .observe(crateNode);
+    } else { seen = true; }
+    function onPhoneChange() {
+      // re-lay the caption for the new layout and open/close to match
+      var p = crate.active >= 0 ? ALL[crate.active] : null;
+      crate.caption.current = undefined;
+      crate.caption.set(p, true);
+      if (phone.matches) wake(); else crate.close();
+    }
+    if (phone.addEventListener) phone.addEventListener('change', onPhoneChange);
+    else if (phone.addListener) phone.addListener(onPhoneChange);
+    wake();
 
     // warm image cache once idle
     var warm = function () { ALL.forEach(function (p) { if (p.cover) { var i = new Image(); i.src = BASE + p.cover; } }); };

@@ -618,6 +618,26 @@ body.is-leaving .veil { opacity: 1; pointer-events: auto; }
   .rows--wide .row__end { flex-basis: 100%; text-align: left; padding-left: calc(84px + 16px); }
 }
 
+/* phone: the crate is the menu (js/main.js). The list stays for screen
+   readers but is hidden from view. */
+.crate-head { display: none; }
+@media (max-width: 820px) {
+  .crate-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin: 0 0 24px; }
+  .crate-hint { font-size: 11px; line-height: 19px; color: var(--muted); transition: opacity .6s var(--ease-soft); }
+  .crate-hint::before { content: "↕"; margin-right: 6px; }
+  .crate-hint.is-done { opacity: 0; }
+  /* the circle takes vertical drags itself (to flip sleeves) — scroll the page from outside it */
+  .crate { touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; }
+  .crate.is-focus { cursor: pointer; }
+  .crate-col .caption { text-transform: none; font-size: 13px; line-height: 20px; padding: 32px 0 48px; min-height: calc(3 * 20px + 80px); cursor: pointer; }
+  .crate-col .caption__line { height: 20px; }
+  .showcase .lists {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+  }
+  .showcase { position: relative; }
+}
+
 @media (max-width: 480px) {
   .hero { padding-top: 120px; gap: 120px; }
   .nav { gap: 16px; }
