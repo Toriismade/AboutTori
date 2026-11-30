@@ -14,6 +14,10 @@
   doc.documentElement.classList.add('js');
 
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The record crate, its caption and the phone hint keep their motion even with
+  // the system's Reduce Motion setting on: they only move when you ask them to
+  // (hover, swipe, tap). Set this to true to make them snap instead.
+  var crateStill = false;
   var canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   var BASE = body.getAttribute('data-base') || '';      // '' on index, '../' inside /projects
   var DATA = window.TORI_PROJECTS || { works: [], trials: [] };
@@ -242,7 +246,7 @@
     if (!this.node || this.current === key) return;
     this.current = key;
     var lines = p ? captionLines(p) : [];
-    var animate = !instant && !reduceMotion && !!this.node.animate;
+    var animate = !instant && !crateStill && !!this.node.animate;
     var ease = 'cubic-bezier(.19,1,.22,1)';
 
     this.slots.forEach(function (slot, i) {
@@ -389,7 +393,7 @@
     this.cards.forEach(function (c, j) {
       var d = a < 0 ? Math.abs(j - (ALL.length - 1) / 2) : Math.abs(j - a);
       // closing: a soft ripple from the middle; opening: everything parts together
-      c.style.transitionDelay = instant || reduceMotion || a >= 0 ? '0ms' : Math.min(d * 16, 160) + 'ms';
+      c.style.transitionDelay = instant || crateStill || a >= 0 ? '0ms' : Math.min(d * 16, 160) + 'ms';
       if (instant) c.style.transition = 'none';
       c.style.transform = self.pose(j);
       // the chosen sleeve starts a beat after the crate begins to part
@@ -477,7 +481,7 @@
         self.phase = phase;
         self.apply(false);
         if (then) then();
-      }, reduceMotion ? 0 : wait);
+      }, crateStill ? 0 : wait);
     }
     if (this.phase === 0) step(1, CRATE.part, function () { step(2, CRATE.phase1); });
     else step(2, CRATE.phase1);
@@ -574,7 +578,7 @@
       var href = row.href;
       row.classList.add('is-current');
       crate.fill(bySlug[row.getAttribute('data-slug')]);
-      setTimeout(function () { leaveTo(href); }, reduceMotion ? 0 : 1000);
+      setTimeout(function () { leaveTo(href); }, crateStill ? 0 : 1000);
     });
     window.addEventListener('pageshow', function (e) {
       if (e.persisted) {
@@ -642,7 +646,7 @@
       var href = hrefFor(p);
       if (!isPlaceholder(p.link)) { window.open(href, '_blank', 'noopener'); return; }
       crate.fill(p);
-      setTimeout(function () { leaveTo(href); }, reduceMotion ? 0 : 1000);
+      setTimeout(function () { leaveTo(href); }, crateStill ? 0 : 1000);
     }
 
     var drag = null;

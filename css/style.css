@@ -138,8 +138,10 @@ img { display: block; max-width: 100%; }
   /* header (98px) + hero end exactly above the fold, leaving the rule visible */
   min-height: calc(100vh - 98px - 56px);
   min-height: calc(100svh - 98px - 56px);
-  padding: clamp(72px, 24vh, 240px) var(--gutter) clamp(48px, 9vh, 80px);
+  padding: clamp(48px, 8vh, 96px) var(--gutter) clamp(48px, 9vh, 80px);
 }
+/* the wordmark floats in the middle of the space between the nav and the intro */
+.wordmark--hero { margin: auto 0; }
 
 .intro {
   width: min(797px, 100%);
@@ -666,8 +668,12 @@ body.is-leaving .veil { opacity: 1; pointer-events: auto; }
   .rows--wide .row__end { padding-left: 0; }
 }
 
+/* Reduce Motion: everything snaps, except the record crate, its caption and
+   the phone hint, which only move when asked to (see crateStill in main.js) */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  :not(.crate__sleeve, .crate-hint, .caption__line, .caption__line *),
+  :not(.crate__sleeve)::before,
+  :not(.crate__sleeve)::after {
     animation-duration: .001ms !important;
     animation-delay: 0s !important;
     transition-duration: .001ms !important;
