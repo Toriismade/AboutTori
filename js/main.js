@@ -281,24 +281,27 @@
   var SCENE_X = 0.5, SCENE_Y = 0.5;
 
   var CRATE = {
+    zoom: 0.92,     // the whole crate, scaled inside the circle…
+    shift: -0.02,    // …and moved down by this much (fraction of the circle)
     size: 0.5,      // sleeve edge, as a fraction of the circle
-    tilt: -58,      // sleeves lean toward you: top edge nearer and wider (deg)
-    gapY: 0.032,    // vertical step between sleeves
+    tilt: -64,      // sleeves lean toward you: top edge nearer and wider (deg)
+    gapY: 0.027,    // vertical step between sleeves
     gapZ: 0.075,    // depth step (front ones bigger, back ones smaller)
-    front: 0.62,    // where the front sleeve's bottom edge sits (below the centre)
+    front: 0.56,    // where the front sleeve's bottom edge sits (below the centre)
     // when a sleeve is chosen the crate parts completely:
     backTop: 0.34,  // the sleeves behind it gather at the top (bottom edge of the nearest one)…
     backZ: 0.45,    // …and are pushed this much further away, so perspective shrinks them
     frontTop: 0.84, // the sleeves in front of it drop to the bottom of the circle in one go —
                     // low enough that the chosen sleeve never swings through their top edges
-    midY: 0.50,     // phase 1: the chosen sleeve is pulled well up out of the crate, still tilted (bottom edge)…
+    sepY: 0.55,     // beat 1: the chosen sleeve waits alone in the gap, still at its own depth (bottom edge)
+    midY: 0.46,     // beat 2: then it is pulled up out of the crate, still tilted (bottom edge)…
     pullZ: 0,       // …brought up to the front of the crate (depth, 0 = front sleeve)…
     pullGrow: 1.0,  // …at this size
     show: 0.52,     // phase 2: it turns to face you at this width (fraction of the circle)
     showY: 0.50,    // …centred in the circle
     nearZ: 0.90,    // how far in front of the crate the held-up sleeve floats
-    reveal: 180,    // ms the chosen sleeve waits while the crate parts around it
-    phase1: 710     // ms before it turns to face you: reveal + the .5s pull + a 30ms beat
+    part: 320,      // ms into beat 1 (the crate parting) when the pull takes over — before it has quite settled, so the two run together
+    phase1: 360     // ms from the start of the pull until it turns to face you (just before the .5s pull ends)
   };
 
   function Crate(root, captionNode) {
@@ -322,6 +325,9 @@
     var S = this.root.clientWidth;
     var W = S * CRATE.size;
     this.S = S; this.W = W;
+    // the whole crate sits a little lower and smaller in the circle, so
+    // nothing leaves the circle while sleeves are pulled out and held up
+    this.scene.style.transform = 'translateY(' + (CRATE.shift * S).toFixed(1) + 'px) scale(' + CRATE.zoom + ')';
     this.cards.forEach(function (c, j) {
       c.style.width = W + 'px';
       c.style.height = W + 'px';
@@ -342,9 +348,9 @@
   Crate.prototype.pose = function (j) {
     var S = this.S, W = this.W, a = this.active;
     var k;
-    if (this.filling && j === a) {                  // clicked: cover the circle
-      k = (S * 1.04) / W;
-      return near((k * W) / 2, k, W, S);
+    if (this.filling && j === a) {                  // clicked: cover the circle (undoing shift/zoom)
+      k = (S * 1.04) / (W * CRATE.zoom);
+      return near((k * W) / 2 - (CRATE.shift * S) / CRATE.zoom, k, W, S);
     }
     if (a < 0) {                                    // resting crate; index 0 is the front sleeve
       return tf(CRATE.front * S - j * CRATE.gapY * S, -j * CRATE.gapZ * S, CRATE.tilt, 1);
@@ -361,6 +367,7 @@
       return tf(CRATE.frontTop * S - c + (a - 1 - j) * CRATE.gapY * S,
                 z, CRATE.tilt, 1);
     }
+    if (this.phase === 0) return tf(CRATE.sepY * S - c, z, CRATE.tilt, 1);
     if (this.phase === 1) return tf(CRATE.midY * S - c, CRATE.pullZ * S, CRATE.tilt, CRATE.pullGrow);
     k = (CRATE.show * S) / W;                       // phase 2: square, facing you, centred
     return near((CRATE.showY - SCENE_Y) * S + (k * W) / 2, k, W, S);
@@ -386,8 +393,9 @@
       if (instant) c.style.transition = 'none';
       c.style.transform = self.pose(j);
       // the chosen sleeve starts a beat after the crate begins to part
-      if (j === a) c.style.transitionDelay = (self.phase === 1 && !instant && !reduceMotion) ? CRATE.reveal + 'ms' : '0ms';
+      if (j === a) c.style.transitionDelay = '0ms';
       c.classList.toggle('is-lifted', j === a);
+      c.classList.toggle('is-pulled', j === a && self.phase >= 1);
       c.classList.toggle('is-flat', j === a && self.phase === 2);
       if (instant) { void c.offsetWidth; c.style.transition = ''; }
     });
@@ -442,8 +450,9 @@
     this.apply(true);
   };
 
-  // hold: keep it in phase 1 (a finger is still sliding through the crate);
-  // settle() later lets it turn to face you
+  // phases: 0 = waiting alone in the parted crate, 1 = pulled up, 2 = facing you.
+  // hold: stay in phase 0 (a finger is still sliding through the crate);
+  // settle() later runs the pull and the turn
   Crate.prototype.open = function (p, force, hold) {
     if (this.locked && !force) return;
     var i = ALL.indexOf(p);
@@ -451,9 +460,8 @@
     this.active = i;
     this.caption.set(p);
     if (this.onChange) this.onChange(p);
-    // phase 1: slide out of the stack; phase 2: turn to face you
     clearTimeout(this.phaseTimer);
-    this.phase = force ? 2 : 1;
+    this.phase = force ? 2 : 0;
     this.apply(false);
     if (!force && !hold) this.settle();
   };
@@ -462,11 +470,16 @@
     var self = this, i = this.active;
     if (i < 0 || this.phase === 2) return;
     clearTimeout(this.phaseTimer);
-    this.phaseTimer = setTimeout(function () {
-      if (self.active !== i) return;
-      self.phase = 2;
-      self.apply(false);
-    }, reduceMotion ? 0 : CRATE.phase1);
+    function step(phase, wait, then) {
+      self.phaseTimer = setTimeout(function () {
+        if (self.active !== i) return;
+        self.phase = phase;
+        self.apply(false);
+        if (then) then();
+      }, reduceMotion ? 0 : wait);
+    }
+    if (this.phase === 0) step(1, CRATE.part, function () { step(2, CRATE.phase1); });
+    else step(2, CRATE.phase1);
   };
 
   Crate.prototype.close = function () {
