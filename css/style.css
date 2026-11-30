@@ -627,7 +627,8 @@ body.is-leaving .veil { opacity: 1; pointer-events: auto; }
   .crate-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin: 0 0 24px; }
   .crate-hint { font-size: 11px; line-height: 19px; color: var(--muted); transition: opacity .6s var(--ease-soft); }
   .crate-hint::before { content: "↕"; margin-right: 6px; }
-  .crate-hint.is-done { opacity: 0; }
+  .crate-hint[data-state="open"]::before { content: "↗"; }
+  .crate-hint.is-hidden { opacity: 0; }
   /* the circle takes vertical drags itself (to flip sleeves) — scroll the page from outside it */
   .crate { touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; }
   .crate.is-focus { cursor: pointer; }

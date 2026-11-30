@@ -402,6 +402,7 @@
     this.root.classList.toggle('is-open', a >= 0);
     this.root.classList.toggle('is-focus', a >= 0 && this.phase === 2);
     this.restack(instant ? 0 : 1600);
+    if (this.onApply) this.onApply();
   };
 
   // Sleeves are drawn in order rather than depth-sorted, so the order has to
@@ -597,6 +598,45 @@
       if (labelNode) labelNode.textContent = isWork[p.slug] ? 'Works' : 'Trials';
     };
 
+    /* hint, top right: hidden while a finger is sliding; once a sleeve faces
+       you it slowly alternates between "swipe" and "tap"; otherwise "swipe" */
+    var HINT = { browse: 'Swipe up / down to browse', open: 'Tap to view project' };
+    var HINT_HOLD = 2600, HINT_FADE = 600;       // ms each line stays / fade time (see .crate-hint)
+    var hintShown = 'browse', hintCycle = null, hintFade = null, dragging = false;
+    function showHint(key) {                     // fade out, swap, fade in
+      if (!hintNode) return;
+      clearTimeout(hintFade);
+      if (key === hintShown && !hintNode.classList.contains('is-hidden')) return;
+      hintNode.classList.add('is-hidden');
+      hintFade = setTimeout(function () {
+        hintShown = key;
+        hintNode.textContent = HINT[key];
+        hintNode.setAttribute('data-state', key);
+        if (!dragging) hintNode.classList.remove('is-hidden');
+      }, HINT_FADE);
+    }
+    function updateHint() {
+      if (!hintNode) return;
+      var open = crate.active >= 0 && crate.phase === 2 && !crate.filling;
+      if (dragging) {
+        clearInterval(hintCycle); hintCycle = null; clearTimeout(hintFade);
+        hintNode.classList.add('is-hidden');
+        return;
+      }
+      if (open) {
+        if (!hintCycle) {
+          showHint('open');
+          hintCycle = setInterval(function () {
+            showHint(hintShown === 'open' ? 'browse' : 'open');
+          }, HINT_HOLD + HINT_FADE);
+        }
+      } else {
+        clearInterval(hintCycle); hintCycle = null;
+        showHint('browse');
+      }
+    }
+    crate.onApply = updateHint;
+
     function go(p) {
       if (!p || crate.locked) return;
       var href = hrefFor(p);
@@ -616,7 +656,7 @@
       if (!drag.moved) {
         if (Math.abs(dy) < 8) return;
         drag.moved = true;
-        if (hintNode) hintNode.classList.add('is-done');   // they've got it
+        dragging = true; updateHint();
         try { crateNode.setPointerCapture(e.pointerId); } catch (err) {}
       }
       var i = clamp(drag.from + Math.round(dy / STEP), 0, ALL.length - 1);
@@ -626,6 +666,7 @@
       if (!drag || e.pointerId !== drag.id) return;
       var tapped = !drag.moved && !cancelled;
       drag = null;
+      if (dragging) { dragging = false; updateHint(); }
       if (tapped && crate.active >= 0 && crate.phase === 2) go(ALL[crate.active]);
       else crate.settle();
     }
