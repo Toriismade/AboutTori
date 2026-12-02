@@ -16,7 +16,7 @@ window.TORI_PROJECTS = {
     { slug: 'hit-it-off',       date: 'NOV 2025', title: 'hit it off',               category: 'Installation',             link: 'figma.com/sites', cover: 'assets/projects/covers/hit-it-off.jpg' },
     { slug: 'rewilding',        date: 'NOV 2025', title: 'Rewilding',                category: 'Installation & Experiment', link: 'figma.com/sites', cover: 'assets/projects/covers/rewilding.png' },
     { slug: 'hushroom-cafe',    date: 'SEP 2025', title: 'hushroom cafe',            category: 'UX & Brand Design',        link: 'figma.com/sites', cover: 'assets/projects/covers/hushroom-cafe.jpg' },
-    { slug: 'little-aunt',      date: 'SEP 2024', title: 'Little Aunt Official Web', category: 'Brand & Web',              link: 'figma.com/sites', cover: 'assets/projects/covers/little-aunt.png' },
+    { slug: 'little-aunt',      date: 'JUL 2024', title: 'Little Aunt Official Web', category: 'Brand & Web',              link: 'figma.com/sites', cover: 'assets/projects/covers/little-aunt.png' },
     { slug: 'uniquestudio-sso', date: 'MAY 2024', title: 'UniqueStudio SSO',         category: 'UI Design',                link: 'figma.com/sites', cover: 'assets/projects/covers/uniquestudio-sso.png' }
   ],
   trials: [
